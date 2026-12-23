@@ -1,11 +1,12 @@
 """ChantierTrack - version corrigee (TP DevSecOps jour 4 : pipeline CI/CD)"""
+
 import os
 import sqlite3
 import subprocess
 import ipaddress
 import json
 
-from flask import Flask, request, render_template_string, abort
+from flask import Flask, request, render_template_string, abort, Response
 from werkzeug.security import generate_password_hash
 
 app = Flask(__name__)
@@ -28,6 +29,7 @@ def init_db():
         ("Pont de la Seine", "Le Havre"),
         ("Ecole Jean Moulin", "Saint-Denis"),
     ])
+
     # Hachage robuste avec sel (scrypt/pbkdf2 via werkzeug)
     cur.execute("INSERT INTO users (login, password) VALUES (?, ?)",
                 ("admin", generate_password_hash(os.environ["ADMIN_PASSWORD"])))
@@ -44,8 +46,10 @@ def index():
 def chantiers():
     ville = request.args.get("ville", "")
     con = sqlite3.connect(DB)
+
     # Requete parametree
     rows = con.execute("SELECT id, nom, ville FROM chantiers WHERE ville = ?", (ville,)).fetchall()
+
     con.close()
     return {"resultats": rows}
 
@@ -53,6 +57,7 @@ def chantiers():
 @app.route("/bonjour")
 def bonjour():
     nom = request.args.get("nom", "visiteur")
+
     # La variable est passee au template : Jinja2 echappe automatiquement
     return render_template_string("<h2>Bonjour {{ nom }} !</h2>", nom=nom)
 
@@ -60,14 +65,23 @@ def bonjour():
 @app.route("/ping")
 def ping():
     host = request.args.get("host", "127.0.0.1")
+
     # Validation stricte : uniquement une adresse IP
     try:
         ip = str(ipaddress.ip_address(host))
     except ValueError:
         abort(400)
+
     # Liste d'arguments, pas de shell
-    out = subprocess.run(["ping", "-c", "1", ip], capture_output=True, text=True, timeout=5)  # nosec B603  # nosemgrep
-    return "<pre>" + out.stdout + "</pre>"
+    out = subprocess.run(
+        ["ping", "-c", "1", ip],
+        capture_output=True,
+        text=True,
+        timeout=5
+    )  # nosec B603  # nosemgrep
+
+    # Retour en texte brut pour eviter l'injection HTML
+    return Response(out.stdout, mimetype="text/plain")
 
 
 @app.route("/import", methods=["POST"])
@@ -79,5 +93,6 @@ def import_data():
 
 if __name__ == "__main__":
     init_db()
+
     # APP_HOST=0.0.0.0 uniquement dans un conteneur (reseau isole)
     app.run(host=os.environ.get("APP_HOST", "127.0.0.1"), port=5000, debug=False)
