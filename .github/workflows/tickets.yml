@@ -1,0 +1,30 @@
+name: Tickets sécurisés
+
+on:
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  tickets:
+    name: Vérification des tickets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Afficher le titre du ticket
+        env:
+          TITRE: ${{ github.event.pull_request.title }}
+        run: echo "Nouveau ticket : $TITRE"
+
+      - name: Vérifier le secret de déploiement
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+        run: |
+          if [ -n "$DEPLOY_TOKEN" ]; then
+            echo "Le secret DEPLOY_TOKEN est configuré."
+          else
+            echo "Secret non configuré, aucun déploiement effectué."
+          fi
