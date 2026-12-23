@@ -47,9 +47,8 @@ def chantiers():
     ville = request.args.get("ville", "")
     con = sqlite3.connect(DB)
 
-    # Injection SQL volontaire pour le test du TP
-    query = "SELECT id, nom, ville FROM chantiers WHERE ville = '" + ville + "'"
-    rows = con.execute(query).fetchall()
+# Requete parametree
+    rows = con.execute("SELECT id, nom, ville FROM chantiers WHERE ville = ?", (ville,)).fetchall()
 
     con.close()
     return {"resultats": rows}
